@@ -1,0 +1,5 @@
+# Direct dependencies, pinned for a reproducible build (tested on Python 3.15, macOS arm64).
+# Upgrade deliberately: change a version here, reinstall, re-run the playground scripts.
+openai==3.60.0          # OpenAI SDK, talks to the Azure OpenAI v1 endpoint of our Foundry resource
+azure-identity==1.27.0  # Microsoft Entra ID credentials (keyless auth via `az login`)
+python-dotenv==1.2.4    # loads configuration from .env into environment variables
