@@ -13,3 +13,14 @@ cp .env.example .env   # then fill in your Foundry endpoint and deployment name
 az login               # keyless auth: no API keys anywhere
 python playground/hello_world.py
 ```
+
+## Quick start (Stage 1)
+
+Connects to the target tenant as the app registration `chat-with-your-entra-reader`, which holds five read-only Microsoft Graph application permissions (details in the write-up). Fill in `PEARSON_TENANT_ID` and `PEARSON_CLIENT_ID` in `.env` first.
+
+```bash
+python tools/make_cert.py             # once: private key goes only into the macOS Keychain;
+                                      # upload the printed .cer to the app registration, then delete it
+python tools/check_pearson_token.py   # proves sign-in and lists the permissions inside the token
+python -m entra_audit.snapshot        # users, Global Admins, Conditional Access vs. the manual baseline
+```
