@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Certificates and private keys: never in git (the private key lives in the macOS Keychain)
+*.pem
+*.cer
+*.crt
+*.key
+*.pfx
+*.p12

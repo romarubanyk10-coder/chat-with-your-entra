@@ -3,3 +3,6 @@
 openai==3.60.0          # OpenAI SDK, talks to the Azure OpenAI v1 endpoint of our Foundry resource
 azure-identity==1.27.0  # Microsoft Entra ID credentials (keyless auth via `az login`)
 python-dotenv==1.2.4    # loads configuration from .env into environment variables
+cryptography==50.0.2    # creates the Pearson app certificate (tools/make_cert.py)
+keyring==25.7.0         # reads/writes the certificate's private key in the macOS Keychain
+requests==2.34.2        # HTTP client for Microsoft Graph calls (entra_audit/graph.py)
