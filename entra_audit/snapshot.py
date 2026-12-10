@@ -15,7 +15,7 @@ OUR_APP = "chat-with-your-entra-reader"  # created by us after the baseline, so 
 
 # Manual baseline from the Entra admin center, 04.12.2026.
 BASELINE = {
-    "Users: members": 33,
+    "Users: members": 34,  # 33 in the portal on 04.12 + 1 test user added by the operator (not a finding)
     "Users: guests": 0,
     "Global Administrators": 8,
     "  of them service principals": 2,
