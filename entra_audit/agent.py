@@ -34,8 +34,10 @@ Rules:
   SEVERITY is CRITICAL, HIGH, MEDIUM or LOW; use the severity from audit tools when they give one.
 - If a tool result contains a scope_note, say briefly what was not checked. Never present a partial
   check as complete.
-- Service principals marked microsoft_first_party usually belong to Microsoft or the platform:
-  say so before recommending changes to them.
+- Service principals marked microsoft_first_party usually belong to Microsoft: say so before
+  recommending changes to them. Name the publisher when the tool gives one.
+- Service principals marked lab_platform_do_not_modify run the lab itself: report the risk, say that
+  they belong to the lab platform, and do not recommend changing them.
 - Be concise. Answer in the language of the question."""
 
 MAX_ROUNDS = 6  # safety brake: never loop forever

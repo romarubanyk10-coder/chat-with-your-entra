@@ -138,6 +138,10 @@ MICROSOFT_TENANT_IDS = {  # tenants that own Microsoft's first-party apps
 }
 CRITICAL_ROLES = {"Global Administrator", "Privileged Role Administrator", "Privileged Authentication Administrator"}
 
+# Business context the model cannot know: apps that run the Pearson lab itself (baseline, 04.12.2026).
+# They are reported like any other finding, but must never be changed by us.
+LAB_PLATFORM_APPS = {"ProvisioningHealthPME", "managedenvironments-ar-tenant-connector-ame"}
+
 # Graph application permissions, rated by what an attacker who controls the app could do.
 # Sources: Microsoft Graph permissions reference; public privilege-escalation research
 # (SpecterOps "Azure privilege escalation via service principal abuse", Semperis EntraGoat).
@@ -229,7 +233,7 @@ def audit_privileged_service_principals() -> dict:
     for sp_id, entry in found.items():
         sp = graph().get(
             f"/servicePrincipals/{sp_id}",
-            {"$select": "displayName,appId,appOwnerOrganizationId,passwordCredentials,keyCredentials"},
+            {"$select": "displayName,appId,appOwnerOrganizationId,publisherName,passwordCredentials,keyCredentials"},
         )
         critical = [f"{p}: {CRITICAL_GRAPH_PERMISSIONS[p]}" for p in entry["graph_permissions"] if p in CRITICAL_GRAPH_PERMISSIONS]
         high = [f"{p}: {HIGH_GRAPH_PERMISSIONS[p]}" for p in entry["graph_permissions"] if p in HIGH_GRAPH_PERMISSIONS]
@@ -241,6 +245,8 @@ def audit_privileged_service_principals() -> dict:
             "service_principal": sp.get("displayName"),
             "severity": severity,
             "microsoft_first_party": sp.get("appOwnerOrganizationId") in MICROSOFT_TENANT_IDS,
+            "publisher": sp.get("publisherName"),
+            "lab_platform_do_not_modify": sp.get("displayName") in LAB_PLATFORM_APPS,
             "dangerous_rights": critical + high,
             "other_graph_permissions": sorted(
                 p for p in entry["graph_permissions"] if p not in CRITICAL_GRAPH_PERMISSIONS and p not in HIGH_GRAPH_PERMISSIONS
