@@ -89,11 +89,30 @@ def _legacy_authentication_findings(result: dict) -> list[dict]:
     }]
 
 
+def _privileged_roles_findings(result: dict) -> list[dict]:
+    subjects = {
+        "too_many_global_admins": "Global Administrator role",
+        "too_many_privileged_assignments": "Privileged role assignments",
+        "no_just_in_time_access": "Privileged Identity Management",
+    }
+    return [
+        {
+            "subject": subjects.get(f["finding"], "Privileged roles"),
+            "severity": f["severity"],
+            "risk": f["risk"],
+            "recommendation": f["recommendation"],
+            "evidence": {k: v for k, v in f.items() if k not in ("finding", "severity", "risk", "recommendation")},
+        }
+        for f in result["findings"]
+    ]
+
+
 # The checklist. A new check = one line here plus one function above.
 CHECKS = [
     ("Privileged service principals", tools.audit_privileged_service_principals, _service_principal_findings),
     ("Admin MFA", tools.audit_admin_mfa, _admin_mfa_findings),
     ("Legacy authentication", tools.audit_legacy_authentication, _legacy_authentication_findings),
+    ("Privileged roles", tools.audit_privileged_roles, _privileged_roles_findings),
 ]
 
 
@@ -114,7 +133,8 @@ def run_checks() -> tuple[list[dict], list[dict]]:
             continue
         new = [{"check": title, **finding} for finding in to_findings(result)]
         findings.extend(new)
-        partial = (result.get("sign_in_log") or {}).get("read") is False
+        # A check reports missing evidence with "complete": false (or an unread sign-in log).
+        partial = result.get("complete") is False or (result.get("sign_in_log") or {}).get("read") is False
         checks.append({
             "check": title,
             "status": "partial" if partial else "ok",

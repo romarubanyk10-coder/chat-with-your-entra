@@ -138,6 +138,13 @@ MICROSOFT_TENANT_IDS = {  # tenants that own Microsoft's first-party apps
     "72f988bf-86f1-41af-91ab-2d7cd011db47",
 }
 CRITICAL_ROLES = {"Global Administrator", "Privileged Role Administrator", "Privileged Authentication Administrator"}
+# Used only if Graph does not classify roles (isPrivileged is null): high-impact built-in roles, our own choice.
+FALLBACK_PRIVILEGED_ROLES = CRITICAL_ROLES | {
+    "Application Administrator", "Authentication Administrator", "Authentication Policy Administrator",
+    "Cloud Application Administrator", "Conditional Access Administrator", "Exchange Administrator",
+    "Helpdesk Administrator", "Hybrid Identity Administrator", "Intune Administrator", "Password Administrator",
+    "Security Administrator", "SharePoint Administrator", "User Administrator",
+}
 
 # Business context the model cannot know: apps that run the Pearson lab itself (baseline, 04.12.2026).
 # They are reported like any other finding, but must never be changed by us.
@@ -168,12 +175,26 @@ HIGH_GRAPH_PERMISSIONS = {
 
 
 @cache
+def _privileged_definitions() -> tuple[tuple[dict, ...], str]:
+    """Privileged Entra roles and where that classification came from.
+
+    Graph's isPrivileged flag is nullable: null means "classification unavailable", not "not privileged".
+    If Graph flags no role at all, we fall back to our own list and say so, instead of silently
+    concluding that nobody holds a privileged role.
+    """
+    definitions = list(_role_definitions().values())
+    flagged = tuple(d for d in definitions if d.get("isPrivileged") is True)
+    if flagged:
+        return flagged, "isPrivileged flag from Microsoft Graph"
+    fallback = tuple(d for d in definitions if d["displayName"] in FALLBACK_PRIVILEGED_ROLES)
+    return fallback, "our fallback list of high-impact roles (Graph returned no isPrivileged classification)"
+
+
+@cache
 def _privileged_role_holders() -> dict[str, list]:
     """Active members of every privileged Entra role: {role name: [principal, ...]}."""
     holders = {}
-    for definition in _role_definitions().values():
-        if not definition.get("isPrivileged"):
-            continue
+    for definition in _privileged_definitions()[0]:
         assignments = graph().get_all(
             "/roleManagement/directory/roleAssignments",
             {"$filter": f"roleDefinitionId eq '{definition['id']}'", "$expand": "principal"},
@@ -453,6 +474,100 @@ def audit_legacy_authentication() -> dict:
     }
 
 
+# Microsoft: "assign the Global Administrator role to fewer than five people" and
+# "limit the number of privileged role assignments to less than 10" (Best practices for Microsoft Entra roles).
+GA_MAX_PEOPLE = 4
+PRIVILEGED_ASSIGNMENTS_MAX = 9
+
+
+def audit_privileged_roles() -> dict:
+    # 1. Who holds privileged roles right now (active assignments)?
+    holders = _privileged_role_holders()  # {role name: [principal, ...]}, shared with the service principal check
+    by_role = {role: len(principals) for role, principals in sorted(holders.items())}
+    total_assignments = sum(by_role.values())
+    global_admins = holders.get("Global Administrator", [])
+    ga_people = sorted(p.get("displayName") or "?" for p in global_admins if _principal_type(p) == "user")
+    ga_apps = sorted(p.get("displayName") or "?" for p in global_admins if _principal_type(p) == "servicePrincipal")
+
+    # Sanity check: Entra never lets the last Global Administrator remove itself, so a tenant always has one.
+    # Zero means our data is incomplete, not that the tenant is safe.
+    impossible_zero = "global administrator" in _role_definitions() and not global_admins
+
+    # 2. Just-in-time access: how many privileged roles are only *eligible* in Privileged Identity Management
+    #    (the admin activates the role for a few hours when needed) instead of always active?
+    privileged, classification = _privileged_definitions()
+    privileged_ids = {d["id"] for d in privileged}
+    eligible, pim_error = None, None
+    try:
+        instances = graph().get_all("/roleManagement/directory/roleEligibilityScheduleInstances")
+        eligible = sum(1 for i in instances if i.get("roleDefinitionId") in privileged_ids)
+    except GraphError as error:
+        pim_error = {"status": error.status, "code": error.code}
+
+    # 3. Compare with Microsoft's recommendations. The fix is decided here, in code.
+    findings = []
+    if len(ga_people) > GA_MAX_PEOPLE:
+        findings.append({
+            "finding": "too_many_global_admins",
+            "severity": "HIGH",
+            "risk": f"{len(ga_people)} people (plus {len(ga_apps)} service principals) hold Global Administrator; "
+            "Microsoft recommends fewer than five people",
+            "people": ga_people,
+            "service_principals": ga_apps,
+            "recommendation": "Reduce Global Administrators to fewer than five people: give each admin the "
+            "least-privileged role for the job (for example User Administrator) and keep two cloud-only "
+            "emergency access accounts.",
+        })
+    if total_assignments > PRIVILEGED_ASSIGNMENTS_MAX:
+        findings.append({
+            "finding": "too_many_privileged_assignments",
+            "severity": "MEDIUM",
+            "risk": f"{total_assignments} active assignments of privileged roles; Microsoft recommends fewer than ten",
+            "by_role": by_role,
+            "recommendation": "Review the privileged role assignments and remove the ones that are not needed "
+            "(target: fewer than ten).",
+        })
+    if eligible == 0 and total_assignments:
+        findings.append({
+            "finding": "no_just_in_time_access",
+            "severity": "MEDIUM",
+            "risk": "all privileged access is standing: no privileged role is eligible through Privileged Identity Management",
+            "recommendation": "Make admin roles eligible in Privileged Identity Management (activation on demand, "
+            "with MFA and a time limit) instead of permanently active; keep only the emergency access accounts permanent.",
+        })
+    if impossible_zero:
+        findings = []  # incomplete data: rate nothing rather than rate the wrong picture
+    elif not findings:
+        findings.append({
+            "finding": "within_recommendations",
+            "severity": "LOW",
+            "risk": "privileged role assignments are within Microsoft's recommendations",
+            "recommendation": "No action needed; review in the next access review.",
+        })
+
+    scope = [
+        "Privileged roles (see privileged_classification) at directory scope; a group assigned to a role counts as one assignment.",
+        "Emergency access accounts are not identified (Graph has no reliable marker for them).",
+        "Time limits of active assignments are not checked.",
+    ]
+    if pim_error:
+        scope.append("Privileged Identity Management eligibility could not be read, so just-in-time access was not rated.")
+    if impossible_zero:
+        scope.append("No Global Administrator was found, which is impossible in a real tenant: the role data is "
+                     "incomplete, so this check gives no rating.")
+    findings.sort(key=lambda f: SEVERITY_ORDER[f["severity"]])
+    return {
+        "complete": pim_error is None and not impossible_zero,
+        "privileged_classification": classification,
+        "global_admins": {"people": ga_people, "service_principals": ga_apps},
+        "privileged_assignments": total_assignments,
+        "eligible_privileged_assignments": eligible,
+        "pim_error": pim_error,
+        "findings": findings,
+        "scope_note": " ".join(scope),
+    }
+
+
 # --- 2. The menu for the model: names, descriptions and argument schemas. ---------------
 
 _NO_ARGUMENTS = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
@@ -535,6 +650,15 @@ TOOLS = [
         "parameters": _NO_ARGUMENTS,
         "strict": True,
     },
+    {
+        "type": "function",
+        "name": "audit_privileged_roles",
+        "description": "Audit check: number of Global Administrators and of privileged role assignments compared "
+        "with Microsoft's recommendations, and whether admin access is just-in-time (eligible in Privileged "
+        "Identity Management) or standing. Rated HIGH/MEDIUM/LOW.",
+        "parameters": _NO_ARGUMENTS,
+        "strict": True,
+    },
 ]
 
 # --- 3. Allow-list: the ONLY functions our code will run, whatever the model asks for. ---
@@ -547,6 +671,7 @@ ALLOWED_FUNCTIONS = {
     "audit_privileged_service_principals": audit_privileged_service_principals,
     "audit_admin_mfa": audit_admin_mfa,
     "audit_legacy_authentication": audit_legacy_authentication,
+    "audit_privileged_roles": audit_privileged_roles,
 }
 
 
