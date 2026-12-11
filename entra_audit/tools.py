@@ -13,6 +13,7 @@ import datetime as dt
 import json
 import os
 import re
+import sys
 from functools import cache
 
 from entra_audit.graph import GraphClient, GraphError
@@ -263,6 +264,12 @@ def audit_privileged_service_principals() -> dict:
                 finding["app_registration_owners"] = _owners(f"/applications/{apps[0]['id']}/owners", admin_ids)
                 finding["active_credentials_on_app_registration"] = _active_credentials(apps[0])
 
+        # The fix for lab platform apps is decided here, in code, not left to the model.
+        if finding["lab_platform_do_not_modify"]:
+            finding["recommendation"] = (
+                "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner."
+            )
+
         # 4. Escalation path: a powerful app that a non-admin can control.
         all_owners = finding["owners"] + finding.get("app_registration_owners", [])
         if severity in ("CRITICAL", "HIGH") and any(o["type"] == "user" and not o["is_admin"] for o in all_owners):
@@ -323,6 +330,108 @@ def audit_admin_mfa() -> dict:
         "findings": findings,
         "scope_note": "Admins = users with any Entra admin role (isAdmin in the registration report). "
         "Legacy per-user MFA settings are not checked. Disabled accounts are not in the report.",
+    }
+
+
+# Sign-in log values for modern clients. Everything else (Exchange ActiveSync, IMAP, POP, SMTP,
+# "Other clients", ...) is legacy authentication: an old protocol that cannot ask for a second factor.
+MODERN_CLIENT_APPS = {"browser", "mobile apps and desktop clients", "modern clients"}
+LEGACY_LOOKBACK_DAYS = 30  # Entra ID P1/P2 keeps sign-in logs for 30 days
+# The sign-in log is the slowest Graph endpoint we use: ask for small pages, wait longer per page,
+# and stop after the newest SIGN_IN_LIMIT entries (Graph returns them newest first).
+SIGN_IN_PAGE_SIZE = 100
+SIGN_IN_TIMEOUT = 60
+SIGN_IN_LIMIT = 1000
+
+
+def audit_legacy_authentication() -> dict:
+    # 1. Is the old door locked? Security defaults, or an enabled CA policy that blocks legacy clients.
+    security_defaults = graph().get("/policies/identitySecurityDefaultsEnforcementPolicy").get("isEnabled")
+    policies = graph().get_all(
+        "/identity/conditionalAccess/policies", {"$select": "displayName,state,conditions,grantControls"}
+    )
+    blocking_policies = []
+    for policy in policies:
+        conditions = policy.get("conditions") or {}
+        client_types = set(conditions.get("clientAppTypes") or [])
+        controls = (policy.get("grantControls") or {}).get("builtInControls") or []
+        if "block" in controls and client_types & {"exchangeActiveSync", "other"}:
+            blocking_policies.append({
+                "name": policy.get("displayName"),
+                "state": policy.get("state"),
+                "all_users": "All" in ((conditions.get("users") or {}).get("includeUsers") or []),
+            })
+    blocked = bool(security_defaults) or any(p["state"] == "enabled" and p["all_users"] for p in blocking_policies)
+
+    # 2. Did anyone actually come in through the old door? Read the sign-in log here, in our code,
+    #    and send the model only counts and names - never IP addresses or locations.
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=LEGACY_LOOKBACK_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sign_ins, limit_reached, log_error = [], False, None
+    try:
+        sign_ins, limit_reached = graph().get_limited(
+            "/auditLogs/signIns",
+            {"$filter": f"createdDateTime ge {since}", "$top": str(SIGN_IN_PAGE_SIZE)},
+            max_items=SIGN_IN_LIMIT,
+            timeout=SIGN_IN_TIMEOUT,
+        )
+    except GraphError as error:
+        # The policy part is already known: report the missing evidence instead of failing the whole check.
+        log_error = {"status": error.status, "code": error.code}
+    legacy = [
+        s for s in sign_ins
+        if (s.get("clientAppUsed") or "").strip() and s["clientAppUsed"].strip().casefold() not in MODERN_CLIENT_APPS
+    ]
+    successful = [s for s in legacy if ((s.get("status") or {}).get("errorCode")) == 0]
+    by_client: dict[str, int] = {}
+    for s in legacy:
+        by_client[s["clientAppUsed"]] = by_client.get(s["clientAppUsed"], 0) + 1
+
+    # 3. Rate it. The fix is decided in code, not left to the model.
+    if blocked:
+        severity, risk = "LOW", "legacy authentication is blocked for all users"
+    elif successful:
+        severity, risk = "CRITICAL", "legacy authentication is open and accounts signed in through it (no MFA possible)"
+    elif log_error:
+        severity = "HIGH"
+        risk = ("legacy authentication is open: a stolen password works without MFA through old protocols; "
+                "the sign-in log could not be read, so earlier legacy sign-ins (CRITICAL) are not ruled out")
+    else:
+        severity, risk = "HIGH", "legacy authentication is open: a stolen password works without MFA through old protocols"
+
+    scope = [
+        "Exchange Online protocol settings (for example SMTP AUTH per mailbox) are not visible through Microsoft Graph.",
+        f"Sign-in log: interactive user sign-ins of the last {LEGACY_LOOKBACK_DAYS} days; non-interactive sign-ins are not checked.",
+        "Exclusions inside blocking policies are not evaluated.",
+    ]
+    if limit_reached:
+        scope.append(f"Only the newest {SIGN_IN_LIMIT} sign-ins were checked.")
+    if log_error:
+        scope.append("The sign-in log could not be read, so the evidence part of this check is missing.")
+    return {
+        "severity": severity,
+        "risk": risk,
+        "legacy_authentication_blocked": blocked,
+        "security_defaults_enabled": security_defaults,
+        "blocking_policies": blocking_policies,
+        "sign_in_log": {
+            "read": log_error is None,
+            "error": log_error,
+            "period_days": LEGACY_LOOKBACK_DAYS,
+            "sign_ins_checked": len(sign_ins),
+            "limit_reached": limit_reached,
+        },
+        # None (not zeros) when the log was not read: "no evidence" must not look like "no legacy sign-ins".
+        "legacy_sign_ins": None if log_error else {
+            "total": len(legacy),
+            "successful": len(successful),
+            "failed": len(legacy) - len(successful),
+            "by_client_app": by_client,
+            "users": sorted({s.get("userDisplayName") or "?" for s in legacy})[:10],
+        },
+        "recommendation": "Create a Conditional Access policy that blocks legacy authentication "
+        "(client apps: Exchange ActiveSync clients and other clients) for all users; "
+        "run it in report-only mode first and exclude one break-glass account.",
+        "scope_note": " ".join(scope),
     }
 
 
@@ -399,6 +508,15 @@ TOOLS = [
         "parameters": _NO_ARGUMENTS,
         "strict": True,
     },
+    {
+        "type": "function",
+        "name": "audit_legacy_authentication",
+        "description": "Audit check: whether legacy authentication (old protocols such as IMAP, POP, SMTP, "
+        "Exchange ActiveSync that cannot do MFA) is blocked, and whether anyone signed in through it in the "
+        "last 30 days. Rated CRITICAL/HIGH/LOW.",
+        "parameters": _NO_ARGUMENTS,
+        "strict": True,
+    },
 ]
 
 # --- 3. Allow-list: the ONLY functions our code will run, whatever the model asks for. ---
@@ -410,6 +528,7 @@ ALLOWED_FUNCTIONS = {
     "find_users": find_users,
     "audit_privileged_service_principals": audit_privileged_service_principals,
     "audit_admin_mfa": audit_admin_mfa,
+    "audit_legacy_authentication": audit_legacy_authentication,
 }
 
 
@@ -424,4 +543,7 @@ def run_tool(name: str, arguments_json: str) -> str:
         result = {"error": "graph_error", "status": error.status, "code": error.code}
     except (TypeError, ValueError):
         result = {"error": "bad_arguments", "arguments": arguments_json}
+    except Exception as error:  # last line of defence: one failing tool must not crash the whole agent
+        print(f"  [tool error] {name}: {type(error).__name__}", file=sys.stderr)
+        result = {"error": "tool_failed", "type": type(error).__name__}
     return json.dumps(result, ensure_ascii=False)

@@ -32,6 +32,7 @@ Rules:
 - You have read-only access. Never claim that you changed anything.
 - For each security-relevant finding add one line: SEVERITY | Risk | Why it matters | How to fix.
   SEVERITY is CRITICAL, HIGH, MEDIUM or LOW; use the severity from audit tools when they give one.
+  When a finding contains a recommendation, use it as the How to fix for that finding.
 - If a tool result contains a scope_note, say briefly what was not checked. Never present a partial
   check as complete.
 - Service principals marked microsoft_first_party usually belong to Microsoft: say so before

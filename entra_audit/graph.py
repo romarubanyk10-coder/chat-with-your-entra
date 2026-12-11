@@ -18,6 +18,7 @@ GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 GRAPH_SCOPE = "https://graph.microsoft.com/.default"  # = "all application permissions granted to me"
 KEYCHAIN_SERVICE = "chat-with-your-entra"  # same labels as tools/make_cert.py
 KEYCHAIN_ACCOUNT = "pearson-reader-certificate"
+DEFAULT_TIMEOUT = 30  # seconds to wait for one Graph answer; slow endpoints pass a longer value
 
 
 class GraphError(Exception):
@@ -27,6 +28,14 @@ class GraphError(Exception):
         super().__init__(f"{status} {code}: {message}")
         self.status = status
         self.code = code
+
+
+def _retry_after(response: requests.Response) -> int:
+    """Seconds Graph asks us to wait (Retry-After header), 5 if missing, at most 30."""
+    try:
+        return min(int(response.headers.get("Retry-After", "5")), 30)
+    except ValueError:
+        return 5
 
 
 class GraphClient:
@@ -47,35 +56,62 @@ class GraphClient:
         )
         self._session = requests.Session()
 
-    def get(self, path: str, params: dict | None = None) -> dict:
+    def get(self, path: str, params: dict | None = None, timeout: int = DEFAULT_TIMEOUT) -> dict:
         """One GET request, e.g. get("/policies/identitySecurityDefaultsEnforcementPolicy")."""
         url = f"{GRAPH_BASE}{path}"
         if params:
             # Spaces become %20 and "$" stays as is: the form Graph's OData parser expects.
             url += "?" + urlencode(params, quote_via=quote, safe="$,")
-        return self._request(url)
+        return self._request(url, timeout)
 
-    def get_all(self, path: str, params: dict | None = None) -> list[dict]:
+    def get_all(self, path: str, params: dict | None = None, timeout: int = DEFAULT_TIMEOUT) -> list[dict]:
         """GET a collection and follow @odata.nextLink until every page has been read."""
-        page = self.get(path, params)
-        items = list(page.get("value", []))
-        while next_link := page.get("@odata.nextLink"):
-            page = self._request(next_link)  # the link already carries all query parameters
-            items.extend(page.get("value", []))
+        items, _ = self.get_limited(path, params, max_items=None, timeout=timeout)
         return items
 
-    def _request(self, url: str) -> dict:
+    def get_limited(
+        self, path: str, params: dict | None, max_items: int | None, timeout: int = DEFAULT_TIMEOUT
+    ) -> tuple[list[dict], bool]:
+        """Like get_all, but stops once max_items are collected (in Graph's order).
+
+        Returns (items, more_available): more_available=True means the limit was reached
+        and Graph still had further pages, so the result is not the whole collection.
+        """
+        page = self.get(path, params, timeout)
+        items = list(page.get("value", []))
+        while next_link := page.get("@odata.nextLink"):
+            if max_items is not None and len(items) >= max_items:
+                return items[:max_items], True
+            page = self._request(next_link, timeout)  # the link already carries all query parameters
+            items.extend(page.get("value", []))
+        if max_items is not None and len(items) > max_items:
+            return items[:max_items], True
+        return items, False
+
+    def _request(self, url: str, timeout: int = DEFAULT_TIMEOUT) -> dict:
         for attempt in range(3):
             # The SDK caches the token and renews it shortly before it expires.
             token = self._credential.get_token(GRAPH_SCOPE).token
-            response = self._session.get(
-                url,
-                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-                timeout=30,
-            )
-            if response.status_code == 429 and attempt < 2:
-                # Throttled: wait as long as Graph asks, then try again.
-                time.sleep(int(response.headers.get("Retry-After", "5")))
+            try:
+                response = self._session.get(
+                    url,
+                    headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                    timeout=timeout,
+                )
+            except requests.exceptions.Timeout:
+                # Graph took the request but did not answer in time: try once more, then give up
+                # with a GraphError, so the tool can report it as data instead of crashing the agent.
+                if attempt == 0:
+                    continue
+                raise GraphError(0, "Timeout", f"no answer from Graph within {timeout} s (2 attempts)")
+            except requests.exceptions.ConnectionError:
+                if attempt < 2:
+                    time.sleep(2)
+                    continue
+                raise GraphError(0, "ConnectionError", "could not reach graph.microsoft.com")
+            if response.status_code in (429, 503, 504) and attempt < 2:
+                # Throttled (429) or Graph busy (503/504): wait as long as Graph asks, then try again.
+                time.sleep(_retry_after(response))
                 continue
             if response.status_code >= 400:
                 try:
