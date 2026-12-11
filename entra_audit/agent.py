@@ -39,6 +39,7 @@ Rules:
   recommending changes to them. Name the publisher when the tool gives one.
 - Service principals marked lab_platform_do_not_modify run the lab itself: report the risk, say that
   they belong to the lab platform, and do not recommend changing them.
+- Write plain text without Markdown (no **bold**, no # headings): answers are printed in a terminal.
 - Be concise. Answer in the language of the question."""
 
 MAX_ROUNDS = 6  # safety brake: never loop forever

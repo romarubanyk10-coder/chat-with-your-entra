@@ -205,6 +205,21 @@ def _owners(path: str, admin_ids: set) -> list[dict]:
     ]
 
 
+def _service_principal_fix(finding: dict) -> str:
+    if finding["lab_platform_do_not_modify"]:
+        return "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner."
+    if finding.get("escalation_path"):
+        return "Remove the non-admin owners of this app and of its app registration, then review its credentials."
+    if finding["microsoft_first_party"]:
+        return "Microsoft service: check that the service is in use before changing anything."
+    if finding["severity"] in ("CRITICAL", "HIGH"):
+        return ("Ask the app owner why it needs these rights; remove the ones it does not need "
+                "or replace write permissions with read-only ones.")
+    if finding["severity"] == "MEDIUM":
+        return "Confirm that these read permissions are still needed; remove unused ones."
+    return "No action needed; review in the next access review."
+
+
 def audit_privileged_service_principals() -> dict:
     # 1. Which Graph application permissions has each service principal been granted?
     graph_sp = graph().get_all(
@@ -264,17 +279,14 @@ def audit_privileged_service_principals() -> dict:
                 finding["app_registration_owners"] = _owners(f"/applications/{apps[0]['id']}/owners", admin_ids)
                 finding["active_credentials_on_app_registration"] = _active_credentials(apps[0])
 
-        # The fix for lab platform apps is decided here, in code, not left to the model.
-        if finding["lab_platform_do_not_modify"]:
-            finding["recommendation"] = (
-                "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner."
-            )
-
         # 4. Escalation path: a powerful app that a non-admin can control.
         all_owners = finding["owners"] + finding.get("app_registration_owners", [])
         if severity in ("CRITICAL", "HIGH") and any(o["type"] == "user" and not o["is_admin"] for o in all_owners):
             finding["escalation_path"] = "a non-admin owner can add a credential and act with this app's rights"
             finding["severity"] = "CRITICAL"
+
+        # 5. The fix is decided here, in code, not left to the model.
+        finding["recommendation"] = _service_principal_fix(finding)
         findings.append(finding)
 
     findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["service_principal"] or ""))
@@ -305,11 +317,16 @@ def audit_admin_mfa() -> dict:
         registered = bool(user.get("isMfaRegistered"))
         if not registered:
             severity, risk = "CRITICAL", "admin has no MFA method registered: a password alone signs in"
+            fix = ("Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA "
+                   "for all admin roles with a Conditional Access policy.")
         elif not enforced:
             severity = "HIGH"
             risk = "MFA is registered but no tenant policy enforces it (no security defaults, no CA policy requiring MFA)"
+            fix = ("Enforce MFA for all admin roles with a Conditional Access policy (or turn on security defaults); "
+                   "exclude one break-glass account.")
         else:
             severity, risk = "LOW", "MFA registered and an enforcement policy exists (check that it covers this admin)"
+            fix = "Confirm that the enforcing policy covers this admin."
         findings.append({
             "admin": user.get("userDisplayName"),
             "severity": severity,
@@ -318,6 +335,7 @@ def audit_admin_mfa() -> dict:
             "mfa_capable": user.get("isMfaCapable"),
             "passwordless_capable": user.get("isPasswordlessCapable"),
             "methods_registered": user.get("methodsRegistered") or [],
+            "recommendation": fix,
         })
     findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["admin"] or ""))
     return {

@@ -24,3 +24,19 @@ python tools/make_cert.py             # once: private key goes only into the mac
 python tools/check_pearson_token.py   # proves sign-in and lists the permissions inside the token
 python -m entra_audit.snapshot        # users, Global Admins, Conditional Access vs. the manual baseline
 ```
+
+## Ask the agent (Stage 2)
+
+```bash
+python -m entra_audit.agent "Who are the Global Admins?"   # one question
+python -m entra_audit.agent                                   # chat; empty line or 'exit' quits
+```
+
+## Full audit (Stage 3)
+
+```bash
+python -m entra_audit.report             # every check -> reports/audit_report_<timestamp>.json
+python -m entra_audit.report --summary   # plus a short executive summary written by the model
+```
+
+Reports contain real tenant data, so `reports/` is git-ignored and each file is readable only by its owner.
