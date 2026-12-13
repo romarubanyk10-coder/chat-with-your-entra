@@ -35,7 +35,7 @@ def _service_principal_findings(result: dict) -> list[dict]:
         if f["dangerous_rights"]:
             risk = "; ".join(f["dangerous_rights"])
         elif f["other_graph_permissions"]:
-            risk = "read permissions only: " + ", ".join(f["other_graph_permissions"])
+            risk = "other Graph permissions, not on our risk lists: " + ", ".join(f["other_graph_permissions"])
         else:
             risk = "no dangerous rights found"
         if f.get("escalation_path"):
@@ -50,7 +50,10 @@ def _service_principal_findings(result: dict) -> list[dict]:
                 "microsoft_first_party": f.get("microsoft_first_party"),
                 "lab_platform_do_not_modify": f.get("lab_platform_do_not_modify"),
                 "owners": f.get("owners", []) + f.get("app_registration_owners", []),
-                "active_credentials": f.get("active_credentials_on_service_principal"),
+                "active_credentials": {
+                    "service_principal": f.get("active_credentials_on_service_principal"),
+                    "app_registration": f.get("active_credentials_on_app_registration"),
+                },
             },
         })
     return findings

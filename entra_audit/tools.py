@@ -159,6 +159,7 @@ CRITICAL_GRAPH_PERMISSIONS = {
     "Application.ReadWrite.All": "can add a credential to any app or service principal and sign in as it",
     "UserAuthenticationMethod.ReadWrite.All": "can add sign-in methods (for example a Temporary Access Pass) to any user",
     "Domain.ReadWrite.All": "can add and federate a domain and so forge sign-ins",
+    "Organization.ReadWrite.All": "can add a trusted certificate authority for certificate-based sign-in and so sign in as any user",
 }
 HIGH_GRAPH_PERMISSIONS = {
     "Directory.ReadWrite.All": "broad write access to users, groups and other directory objects",
@@ -171,7 +172,23 @@ HIGH_GRAPH_PERMISSIONS = {
     "Mail.Send": "can send mail as any user",
     "Files.ReadWrite.All": "can read and change every file",
     "Sites.FullControl.All": "full control of every SharePoint site",
+    "Application.ReadWrite.OwnedBy": "can add a credential to every app it owns and sign in as that app",
 }
+NOT_READ_WORDS = ("Write", "Update", "Create", "Delete")
+
+
+def _is_read_only(permission):
+    """True only for a clear read permission: Resource.Read..., e.g. Directory.Read.All or User.ReadBasic.All.
+
+    Graph names are Resource.Operation[.Scope]. Only the operation part is checked, so a resource name
+    such as RoleManagement or DeviceManagement cannot trigger a match. Anything we cannot read as
+    "read" (Send, FullControl, Manage..., Invite, Create, an unknown shape) counts as not read-only.
+    """
+    parts = permission.split(".")
+    if len(parts) < 2:
+        return False
+    operation = parts[1]
+    return operation.startswith("Read") and not any(word in operation for word in NOT_READ_WORDS)
 
 
 @cache
@@ -230,7 +247,8 @@ def _service_principal_fix(finding: dict) -> str:
     if finding["lab_platform_do_not_modify"]:
         return "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner."
     if finding.get("escalation_path"):
-        return "Remove the non-admin owners of this app and of its app registration, then review its credentials."
+        return ("Remove the non-admin users and the apps that own this app and its app registration, "
+                "then review its credentials.")
     if finding["microsoft_first_party"]:
         return "Microsoft service: check that the service is in use before changing anything."
     if finding["severity"] in ("CRITICAL", "HIGH"):
@@ -276,6 +294,9 @@ def audit_privileged_service_principals() -> dict:
         high = [f"{p}: {HIGH_GRAPH_PERMISSIONS[p]}" for p in entry["graph_permissions"] if p in HIGH_GRAPH_PERMISSIONS]
         critical += [f"Entra role {r}" for r in entry["directory_roles"] if r in CRITICAL_ROLES]
         high += [f"Entra role {r}" for r in entry["directory_roles"] if r not in CRITICAL_ROLES]
+        # Fail-safe default: a permission missing from our lists counts as harmless only if it clearly just reads.
+        unrated = [p for p in entry["graph_permissions"] if p not in CRITICAL_GRAPH_PERMISSIONS and p not in HIGH_GRAPH_PERMISSIONS]
+        high += [f"{p}: not a read-only permission and not on our risk lists, review it" for p in unrated if not _is_read_only(p)]
         severity = "CRITICAL" if critical else "HIGH" if high else "MEDIUM" if entry["graph_permissions"] else "LOW"
 
         finding = {
@@ -285,9 +306,7 @@ def audit_privileged_service_principals() -> dict:
             "publisher": sp.get("publisherName"),
             "lab_platform_do_not_modify": sp.get("displayName") in LAB_PLATFORM_APPS,
             "dangerous_rights": critical + high,
-            "other_graph_permissions": sorted(
-                p for p in entry["graph_permissions"] if p not in CRITICAL_GRAPH_PERMISSIONS and p not in HIGH_GRAPH_PERMISSIONS
-            ),
+            "other_graph_permissions": sorted(p for p in unrated if _is_read_only(p)),
             "owners": _owners(f"/servicePrincipals/{sp_id}/owners", admin_ids),
             "active_credentials_on_service_principal": _active_credentials(sp),
         }
@@ -300,10 +319,17 @@ def audit_privileged_service_principals() -> dict:
                 finding["app_registration_owners"] = _owners(f"/applications/{apps[0]['id']}/owners", admin_ids)
                 finding["active_credentials_on_app_registration"] = _active_credentials(apps[0])
 
-        # 4. Escalation path: a powerful app that a non-admin can control.
+        # 4. Escalation path: a powerful app that a non-admin user or another app can control.
         all_owners = finding["owners"] + finding.get("app_registration_owners", [])
-        if severity in ("CRITICAL", "HIGH") and any(o["type"] == "user" and not o["is_admin"] for o in all_owners):
-            finding["escalation_path"] = "a non-admin owner can add a credential and act with this app's rights"
+        paths = []
+        if any(o["type"] == "user" and not o["is_admin"] for o in all_owners):
+            paths.append("a non-admin owner can add a credential and act with this app's rights")
+        owner_apps = sorted({o["name"] for o in all_owners if o["type"] == "servicePrincipal"})
+        if owner_apps:
+            paths.append(f"another app owns it ({', '.join(owner_apps)}): whoever controls that app can add a "
+                         "credential here and act with this app's rights")
+        if severity in ("CRITICAL", "HIGH") and paths:
+            finding["escalation_path"] = "; ".join(paths)
             finding["severity"] = "CRITICAL"
 
         # 5. The fix is decided here, in code, not left to the model.
