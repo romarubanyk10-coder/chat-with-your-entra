@@ -1,0 +1,477 @@
+{
+  "report": "Chat with Your Entra - Entra ID security audit",
+  "tenant": "Pearson lab tenant (Contoso demo)",
+  "generated_at_utc": "2026-12-13T22:07:07Z",
+  "code_version": "44d88e6+local-changes",
+  "summary": {
+    "CRITICAL": 12,
+    "HIGH": 7,
+    "MEDIUM": 4,
+    "LOW": 0
+  },
+  "checks": [
+    {
+      "check": "Privileged service principals",
+      "status": "ok",
+      "findings": 9,
+      "scope_note": "Checks Microsoft Graph application permissions and privileged Entra roles held by service principals. Permissions to other APIs (for example Exchange Online) and delegated grants are not checked."
+    },
+    {
+      "check": "Admin MFA",
+      "status": "ok",
+      "findings": 10,
+      "scope_note": "Admins = users with any Entra admin role (isAdmin in the registration report). Legacy per-user MFA settings are not checked. Disabled accounts are not in the report."
+    },
+    {
+      "check": "Legacy authentication",
+      "status": "partial",
+      "findings": 1,
+      "scope_note": "Exchange Online protocol settings (for example SMTP AUTH per mailbox) are not visible through Microsoft Graph. Sign-in log: interactive user sign-ins of the last 30 days; non-interactive sign-ins are not checked. Exclusions inside blocking policies are not evaluated. The sign-in log could not be read, so the evidence part of this check is missing."
+    },
+    {
+      "check": "Privileged roles",
+      "status": "ok",
+      "findings": 3,
+      "scope_note": "Privileged roles (see privileged_classification) at directory scope; a group assigned to a role counts as one assignment. Emergency access accounts are not identified (Graph has no reliable marker for them). Time limits of active assignments are not checked."
+    }
+  ],
+  "findings": [
+    {
+      "check": "Admin MFA",
+      "subject": "Alice Johnson",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Allan Deyoung",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Bob Smith",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Carol Davis",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "EntraGoat Administrator S6",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Isaiah Langer",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Lidia Holloway",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Megan Bowen",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "Nestor Wilke",
+      "severity": "CRITICAL",
+      "risk": "admin has no MFA method registered: a password alone signs in",
+      "recommendation": "Register MFA for this admin now (a phishing-resistant method if possible) and enforce MFA for all admin roles with a Conditional Access policy.",
+      "evidence": {
+        "mfa_registered": false,
+        "methods_registered": [],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "DataSync-Production",
+      "severity": "CRITICAL",
+      "risk": "Organization.ReadWrite.All: can add a trusted certificate authority for certificate-based sign-in and so sign in as any user; escalation path: another app owns it (Legacy-Automation-Service): whoever controls that app can add a credential here and act with this app's rights",
+      "recommendation": "Remove the non-admin users and the apps that own this app and its app registration, then review its credentials.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [
+          {
+            "name": "Legacy-Automation-Service",
+            "type": "servicePrincipal",
+            "is_admin": false
+          },
+          {
+            "name": "Legacy-Automation-Service",
+            "type": "servicePrincipal",
+            "is_admin": false
+          }
+        ],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": {
+            "secrets": 0,
+            "certificates": 0
+          }
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "ProvisioningHealthPME",
+      "severity": "CRITICAL",
+      "risk": "RoleManagement.ReadWrite.Directory: can assign any Entra role, including Global Administrator, to itself; Entra role Global Administrator; Policy.ReadWrite.ConditionalAccess: can switch off Conditional Access policies; Policy.ReadWrite.AuthenticationMethod: can weaken the authentication methods policy; Mail.ReadWrite: can read and change every mailbox; User.ReadWrite.All: can change any user's properties; Directory.ReadWrite.All: broad write access to users, groups and other directory objects; Mail.Send: can send mail as any user; User.EnableDisableAccount.All: not a read-only permission and not on our risk lists, review it; User.Invite.All: not a read-only permission and not on our risk lists, review it; User-PasswordProfile.ReadWrite.All: not a read-only permission and not on our risk lists, review it; User.ManageIdentities.All: not a read-only permission and not on our risk lists, review it",
+      "recommendation": "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": true,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": null
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "managedenvironments-ar-tenant-connector-ame",
+      "severity": "CRITICAL",
+      "risk": "UserAuthenticationMethod.ReadWrite.All: can add sign-in methods (for example a Temporary Access Pass) to any user; RoleManagement.ReadWrite.Directory: can assign any Entra role, including Global Administrator, to itself; Entra role Global Administrator; Policy.ReadWrite.ConditionalAccess: can switch off Conditional Access policies; Policy.ReadWrite.AuthenticationMethod: can weaken the authentication methods policy; Mail.ReadWrite: can read and change every mailbox; User.ReadWrite.All: can change any user's properties; Directory.ReadWrite.All: broad write access to users, groups and other directory objects; Mail.Send: can send mail as any user; User.EnableDisableAccount.All: not a read-only permission and not on our risk lists, review it; User.ManageIdentities.All: not a read-only permission and not on our risk lists, review it; CloudPC.ReadWrite.All: not a read-only permission and not on our risk lists, review it; Policy.ReadWrite.Authorization: not a read-only permission and not on our risk lists, review it",
+      "recommendation": "Report only: this app runs the lab platform. Do not change it; raise the risk with the platform owner.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": true,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": null
+        }
+      }
+    },
+    {
+      "check": "Admin MFA",
+      "subject": "MOD Administrator",
+      "severity": "HIGH",
+      "risk": "MFA is registered but no tenant policy enforces it (no security defaults, no CA policy requiring MFA)",
+      "recommendation": "Enforce MFA for all admin roles with a Conditional Access policy (or turn on security defaults); exclude one break-glass account.",
+      "evidence": {
+        "mfa_registered": true,
+        "methods_registered": [
+          "microsoftAuthenticatorPush",
+          "softwareOneTimePasscode"
+        ],
+        "mfa_enforcement": {
+          "security_defaults_enabled": false,
+          "conditional_access_policies_requiring_mfa": [],
+          "enforced": false
+        }
+      }
+    },
+    {
+      "check": "Legacy authentication",
+      "subject": "Whole tenant",
+      "severity": "HIGH",
+      "risk": "legacy authentication is open: a stolen password works without MFA through old protocols; the sign-in log could not be read, so earlier legacy sign-ins (CRITICAL) are not ruled out",
+      "recommendation": "Create a Conditional Access policy that blocks legacy authentication (client apps: Exchange ActiveSync clients and other clients) for all users; run it in report-only mode first and exclude one break-glass account.",
+      "evidence": {
+        "legacy_authentication_blocked": false,
+        "security_defaults_enabled": false,
+        "blocking_policies": [],
+        "sign_in_log": {
+          "read": false,
+          "error": {
+            "status": 0,
+            "code": "Timeout"
+          },
+          "period_days": 30,
+          "sign_ins_checked": 0,
+          "limit_reached": false
+        },
+        "legacy_sign_ins": null
+      }
+    },
+    {
+      "check": "Privileged roles",
+      "subject": "Global Administrator role",
+      "severity": "HIGH",
+      "risk": "7 people (plus 2 service principals) hold Global Administrator; Microsoft recommends fewer than five people",
+      "recommendation": "Reduce Global Administrators to fewer than five people: give each admin the least-privileged role for the job (for example User Administrator) and keep two cloud-only emergency access accounts.",
+      "evidence": {
+        "people": [
+          "Allan Deyoung",
+          "EntraGoat Administrator S6",
+          "Isaiah Langer",
+          "Lidia Holloway",
+          "MOD Administrator",
+          "Megan Bowen",
+          "Nestor Wilke"
+        ],
+        "service_principals": [
+          "ProvisioningHealthPME",
+          "managedenvironments-ar-tenant-connector-ame"
+        ]
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "ExchangeOnlineApp-26-04-15-01",
+      "severity": "HIGH",
+      "risk": "Entra role Exchange Administrator",
+      "recommendation": "Ask the app owner why it needs these rights; remove the ones it does not need or replace write permissions with read-only ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": {
+            "secrets": 0,
+            "certificates": 1
+          }
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "Legacy-Automation-Service",
+      "severity": "HIGH",
+      "risk": "Application.ReadWrite.OwnedBy: can add a credential to every app it owns and sign in as that app",
+      "recommendation": "Ask the app owner why it needs these rights; remove the ones it does not need or replace write permissions with read-only ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": {
+            "secrets": 1,
+            "certificates": 0
+          }
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "MOD Demo Platform UnifiedApiConsumer",
+      "severity": "HIGH",
+      "risk": "User.ReadWrite.All: can change any user's properties; SecurityActions.ReadWrite.All: not a read-only permission and not on our risk lists, review it; EduRoster.ReadWrite.All: not a read-only permission and not on our risk lists, review it; DeviceManagementServiceConfig.ReadWrite.All: not a read-only permission and not on our risk lists, review it; MailboxSettings.ReadWrite: not a read-only permission and not on our risk lists, review it; AdministrativeUnit.ReadWrite.All: not a read-only permission and not on our risk lists, review it; DeviceManagementConfiguration.ReadWrite.All: not a read-only permission and not on our risk lists, review it; CloudPC.ReadWrite.All: not a read-only permission and not on our risk lists, review it",
+      "recommendation": "Ask the app owner why it needs these rights; remove the ones it does not need or replace write permissions with read-only ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": null
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "Organization-Config-Manager",
+      "severity": "HIGH",
+      "risk": "Policy.ReadWrite.AuthenticationMethod: can weaken the authentication methods policy",
+      "recommendation": "Ask the app owner why it needs these rights; remove the ones it does not need or replace write permissions with read-only ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": {
+            "secrets": 0,
+            "certificates": 0
+          }
+        }
+      }
+    },
+    {
+      "check": "Privileged roles",
+      "subject": "Privileged Identity Management",
+      "severity": "MEDIUM",
+      "risk": "all privileged access is standing: no privileged role is eligible through Privileged Identity Management",
+      "recommendation": "Make admin roles eligible in Privileged Identity Management (activation on demand, with MFA and a time limit) instead of permanently active; keep only the emergency access accounts permanent.",
+      "evidence": {}
+    },
+    {
+      "check": "Privileged roles",
+      "subject": "Privileged role assignments",
+      "severity": "MEDIUM",
+      "risk": "12 active assignments of privileged roles; Microsoft recommends fewer than ten",
+      "recommendation": "Review the privileged role assignments and remove the ones that are not needed (target: fewer than ten).",
+      "evidence": {
+        "by_role": {
+          "Application Administrator": 1,
+          "Authentication Policy Administrator": 1,
+          "Exchange Administrator": 1,
+          "Global Administrator": 9
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "ME-SecurityScanner",
+      "severity": "MEDIUM",
+      "risk": "other Graph permissions, not on our risk lists: Directory.Read.All, Policy.Read.All, PrivilegedAccess.Read.AzureResources",
+      "recommendation": "Confirm that these read permissions are still needed; remove unused ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": null
+        }
+      }
+    },
+    {
+      "check": "Privileged service principals",
+      "subject": "chat-with-your-entra-reader",
+      "severity": "MEDIUM",
+      "risk": "other Graph permissions, not on our risk lists: Application.Read.All, AuditLog.Read.All, Policy.Read.All, RoleManagement.Read.Directory, User.Read.All",
+      "recommendation": "Confirm that these read permissions are still needed; remove unused ones.",
+      "evidence": {
+        "publisher": null,
+        "microsoft_first_party": false,
+        "lab_platform_do_not_modify": false,
+        "owners": [],
+        "active_credentials": {
+          "service_principal": {
+            "secrets": 0,
+            "certificates": 0
+          },
+          "app_registration": {
+            "secrets": 0,
+            "certificates": 1
+          }
+        }
+      }
+    }
+  ]
+}
