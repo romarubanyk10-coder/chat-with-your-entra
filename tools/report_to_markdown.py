@@ -48,6 +48,20 @@ def render(report):
         "|" + "---|" * len(SEVERITIES),
         "| " + " | ".join(str(summary.get(s, 0)) for s in SEVERITIES) + " |",
         "",
+    ]
+    written = report.get("executive_summary") or {}
+    if written.get("text"):
+        lines += [
+            "## Executive summary",
+            "",
+            f"_Written by the {written.get('written_by', 'model')}; every finding below is decided in code._",
+            "",
+            written["text"],
+            "",
+        ]
+        if written.get("consistency_problems"):
+            lines += [f"**Summary check failed:** {'; '.join(written['consistency_problems'])}", ""]
+    lines += [
         "## Checks",
         "",
         "| Check | Status | Findings | Scope and limits |",

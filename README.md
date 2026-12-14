@@ -12,7 +12,7 @@ tenant with [EntraGoat](https://github.com/Semperis/EntraGoat), Semperis' delibe
 ## Results
 
 The full audit takes about a minute when Microsoft's sign-in log answers promptly, and returns findings with severity, risk, recommendation and evidence.
-A reviewed sample: [`docs/samples/`](docs/samples/) (EntraGoat scenario 6, 23 findings).
+Reviewed reports for each scenario, with a model-written executive summary: [`docs/samples/`](docs/samples/).
 
 | EntraGoat scenario | Planted weakness | Audit result |
 |---|---|---|
@@ -22,6 +22,14 @@ A reviewed sample: [`docs/samples/`](docs/samples/) (EntraGoat scenario 6, 23 fi
 
 Not detected: scenario 6's entry user, whose only access is an eligible group membership through PIM for Groups.
 This and every other known gap are listed in the [coverage map](docs/coverage-map.md).
+
+## Deliverables
+
+| Course deliverable | Where |
+|---|---|
+| Source code: agent, scripts, tool definitions, prompts | Agent loop and its system prompt `INSTRUCTIONS`: [`entra_audit/agent.py`](entra_audit/agent.py). Tool definitions `TOOLS` and the allow-list `ALLOWED_FUNCTIONS`: [`entra_audit/tools.py`](entra_audit/tools.py). Summary prompt `SUMMARY_INSTRUCTIONS`: [`entra_audit/report.py`](entra_audit/report.py). Scripts: [`tools/`](tools/), [`playground/`](playground/) |
+| Audit report on the EntraGoat environment | [`docs/samples/`](docs/samples/): scenarios 1, 2 and 6 as JSON and Markdown |
+| Reflections | Section "Reflections" of the [technical write-up (PDF)](docs/Chat_with_Your_Entra_Technical_Writeup.pdf) |
 
 ## How it works
 
@@ -47,7 +55,8 @@ flowchart LR
 - **Two tenants, one bridge.** The model lives in one tenant, the audited identity data in another. The only link
   is the local script, so a compromise of the deliberately vulnerable lab tenant cannot reach the AI resources.
 - **Findings come from code, explanations from the model.** Severity, risk text and recommendation are decided in
-  [`entra_audit/tools.py`](entra_audit/tools.py); the model answers questions and writes an optional summary.
+  [`entra_audit/tools.py`](entra_audit/tools.py); the model answers questions and writes an optional summary
+  from findings that code has already grouped and counted, and code checks the summary's risk level and numbers.
   What must always happen is enforced in code, not asked for in a prompt.
 - **Missing data is never zero.** A check that cannot read its source reports itself `partial` and returns
   `null`, instead of a reassuring "0 risky sign-ins".
@@ -102,7 +111,7 @@ python -m entra_audit.agent "Who are the Global Admins?"   # ask the agent; no a
 | `entra_audit/agent.py` | Tool-calling agent on the Responses API, restricted to an allow-list of tools |
 | `entra_audit/report.py` | Runs every check and saves the JSON report |
 | `entra_audit/snapshot.py` | Compares the tenant with a manually recorded baseline |
-| `tools/` | Certificate creation, token check, report renderer with the publishing guard |
+| `tools/` | Certificate creation, token check, model summary for a saved report, report renderer with the publishing guard |
 | `playground/` | Stage 0 experiments: keyless Hello World, system prompts, first tool call |
 | `docs/` | Coverage map, sample report, screenshots of every step |
 
@@ -110,7 +119,10 @@ Mapping to the course's reference solution:
 
 | Reference solution | This repository |
 |---|---|
-| `entra_audit_agent.py` (agent loop) | `entra_audit/agent.py` |
+| `chat_basic.py`, `chat_system_prompt.py`, `agent_basic.py` (Stage 0) | `playground/hello_world.py`, `playground/system_prompts.py`, `playground/time_agent.py` |
+| `entra_data.py` (Stage 1) | `entra_audit/graph.py` and `entra_audit/snapshot.py` |
+| `entra_agent.py` (Stage 2) | `entra_audit/agent.py` with the tools in `entra_audit/tools.py` |
+| `entra_audit_agent.py` (Stage 3) | `entra_audit/report.py` for the full audit, `entra_audit/agent.py` for questions |
 | `run_full_audit()` | `run_checks()` in `entra_audit/report.py`, run with `python -m entra_audit.report` |
 | `save_audit_report()` → `audit_report_<timestamp>.json` | `_save()` in `entra_audit/report.py` → `reports/audit_report_<timestamp>.json` |
 | API key for the model | Entra ID token, API keys disabled |

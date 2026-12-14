@@ -473,5 +473,14 @@
         }
       }
     }
-  ]
+  ],
+  "executive_summary": {
+    "text": "Overall risk: CRITICAL. Findings by severity: 12 CRITICAL, 7 HIGH, 4 MEDIUM, 0 LOW. The most urgent issues are 9 admins without any MFA method registered, the DataSync-Production service principal with Organization.ReadWrite.All and an escalation path through Legacy-Automation-Service, and the two lab platform service principals ProvisioningHealthPME and managedenvironments-ar-tenant-connector-ame, which are reported but should not be changed. Other critical issues are the privileged service principals ProvisioningHealthPME and managedenvironments-ar-tenant-connector-ame themselves as lab platform items, plus the remaining critical admin and service principal findings in the audit data. First actions should be to register MFA for all admins and enforce it with Conditional Access, reduce exposure from the non-lab privileged service principals by removing unneeded rights and reviewing credentials, and address the tenant-wide legacy authentication gap. The audit also found 7 people plus 2 service principals holding Global Administrator, standing privileged access with no PIM eligibility, and 12 active privileged role assignments. Scope notes and failed checks: legacy authentication evidence is incomplete because the sign-in log could not be read; Exchange Online protocol settings and non-interactive sign-ins were not checked; delegated grants and permissions to other APIs beyond Microsoft Graph were not checked; per-user MFA settings, disabled accounts, emergency access account identification, and time limits of active assignments were not checked.",
+    "consistency_problems": [],
+    "written_by": "model gpt-5.4-mini, from the findings in this report",
+    "tokens": {
+      "in": 2587,
+      "out": 296
+    }
+  }
 }
